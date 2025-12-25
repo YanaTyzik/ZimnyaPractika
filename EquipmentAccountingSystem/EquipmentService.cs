@@ -1,81 +1,159 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using MySql.Data.MySqlClient;
+using System.Data;
 
 namespace EquipmentAccountingSystem
 {
     public class EquipmentService
     {
-        private readonly EquipmentRepository _repository;
-        private readonly EquipmentValidator _validator;
+        private string _connectionString;
 
         public EquipmentService(string connectionString)
         {
-            _repository = new EquipmentRepository(connectionString);
-            _validator = new EquipmentValidator();
+            _connectionString = connectionString;
         }
 
-        // Получить всё оборудование
+        // 1. Получить всё оборудование
         public DataTable GetAllEquipment()
         {
-            return _repository.GetAllEquipment();
+            DataTable table = new DataTable();
+
+            using (MySqlConnection connection = new MySqlConnection(_connectionString))
+            {
+                string query = @"
+                    SELECT e.id, e.name, t.name as type, e.model, e.serial_number, 
+                           l.name as location, s.name as status, e.installation_date
+                    FROM equipment e
+                    JOIN types t ON e.type_id = t.id
+                    JOIN locations l ON e.location_id = l.id
+                    JOIN statuses s ON e.status_id = s.id
+                    ORDER BY e.name";
+
+                MySqlDataAdapter adapter = new MySqlDataAdapter(query, connection);
+                adapter.Fill(table);
+            }
+
+            return table;
         }
 
-        // Добавить новое оборудование
-        public OperationResult AddNewEquipment(string name, string type, string model, string serial,
-                                              string location, string status, DateTime installDate)
+        // 2. Добавить новое оборудование
+        public string AddEquipment(string name, string type, string model, string serial,
+                                  string location, string status, DateTime installDate)
         {
-            // Простая валидация
             if (string.IsNullOrWhiteSpace(name))
-                return OperationResult.Error("Введите наименование оборудования");
-
+                return "Ошибка: Введите наименование";
             if (string.IsNullOrWhiteSpace(serial))
-                return OperationResult.Error("Введите заводской номер");
-
+                return "Ошибка: Введите заводской номер";
             if (installDate > DateTime.Now)
-                return OperationResult.Error("Дата ввода не может быть в будущем");
+                return "Ошибка: Дата ввода не может быть в будущем";
             try
             {
-                int newId = _repository.AddEquipment(name, type, model, serial, location, status, installDate);
-                return OperationResult.Success("Оборудование добавлено!", newId);
+                using (MySqlConnection connection = new MySqlConnection(_connectionString))
+                {
+                    connection.Open();
+                    int typeId = GetIdByName("types", type, connection);
+                    int locationId = GetIdByName("locations", location, connection);
+                    int statusId = GetIdByName("statuses", status, connection);
+
+                    string query = @"
+                        INSERT INTO equipment (name, type_id, model, serial_number, 
+                                              location_id, status_id, installation_date)
+                        VALUES (@name, @typeId, @model, @serial, @locationId, @statusId, @installDate)";
+
+                    MySqlCommand command = new MySqlCommand(query, connection);
+                    command.Parameters.AddWithValue("@name", name);
+                    command.Parameters.AddWithValue("@typeId", typeId);
+                    command.Parameters.AddWithValue("@model", model);
+                    command.Parameters.AddWithValue("@serial", serial);
+                    command.Parameters.AddWithValue("@locationId", locationId);
+                    command.Parameters.AddWithValue("@statusId", statusId);
+                    command.Parameters.AddWithValue("@installDate", installDate);
+
+                    command.ExecuteNonQuery();
+                    return "Оборудование успешно добавлено!";
+                }
             }
             catch (Exception ex)
             {
-                return OperationResult.Error($"Ошибка: {ex.Message}");
+                return $"Ошибка: {ex.Message}";
             }
         }
 
-        // Удалить оборудование
-        public OperationResult DeleteEquipment(int id)
+        // 3. Удалить оборудование
+        public string DeleteEquipment(int id)
         {
             try
             {
-                bool success = _repository.DeleteEquipment(id);
-                return success ?
-                    OperationResult.Success("Оборудование удалено") :
-                    OperationResult.Error("Оборудование не найдено");
+                using (MySqlConnection connection = new MySqlConnection(_connectionString))
+                {
+                    connection.Open();
+
+                    string query = "DELETE FROM equipment WHERE id = @id";
+                    MySqlCommand command = new MySqlCommand(query, connection);
+                    command.Parameters.AddWithValue("@id", id);
+
+                    int rows = command.ExecuteNonQuery();
+                    return rows > 0 ? "Оборудование удалено!" : "Оборудование не найдено";
+                }
             }
             catch (Exception ex)
             {
-                return OperationResult.Error($"Ошибка: {ex.Message}");
+                return $"Ошибка: {ex.Message}";
             }
         }
-        // Поиск
+        // 4. Поиск оборудования
         public DataTable SearchEquipment(string searchText)
         {
-            if (string.IsNullOrWhiteSpace(searchText))
-                return GetAllEquipment();
+            DataTable table = new DataTable();
 
-            return _repository.SearchEquipment(searchText);
+            using (MySqlConnection connection = new MySqlConnection(_connectionString))
+            {
+                string query = @"
+                    SELECT e.id, e.name, t.name as type, e.model, e.serial_number, 
+                           l.name as location, s.name as status, e.installation_date
+                    FROM equipment e
+                    JOIN types t ON e.type_id = t.id
+                    JOIN locations l ON e.location_id = l.id
+                    JOIN statuses s ON e.status_id = s.id
+                    WHERE e.name LIKE @search OR e.model LIKE @search OR e.serial_number LIKE @search
+                    ORDER BY e.name";
+
+                MySqlDataAdapter adapter = new MySqlDataAdapter(query, connection);
+                adapter.SelectCommand.Parameters.AddWithValue("@search", $"%{searchText}%");
+                adapter.Fill(table);
+            }
+
+            return table;
         }
 
-        // Получить справочник
+        // 5. Загрузить справочник
         public DataTable GetReference(string tableName)
         {
-            return _repository.GetReferenceTable(tableName);
+            DataTable table = new DataTable();
+
+            using (MySqlConnection connection = new MySqlConnection(_connectionString))
+            {
+                string query = $"SELECT id, name FROM {tableName} ORDER BY name";
+                MySqlDataAdapter adapter = new MySqlDataAdapter(query, connection);
+                adapter.Fill(table);
+            }
+
+            return table;
+        }
+
+        // Вспомогательный метод
+        private int GetIdByName(string tableName, string name, MySqlConnection connection)
+        {
+            string query = $"SELECT id FROM {tableName} WHERE name = @name";
+            MySqlCommand command = new MySqlCommand(query, connection);
+            command.Parameters.AddWithValue("@name", name);
+
+            object result = command.ExecuteScalar();
+            return result != null ? Convert.ToInt32(result) : 0;
         }
     }
 }

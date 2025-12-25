@@ -28,38 +28,33 @@ namespace EquipmentAccountingSystem
             LoadEquipmentTable();
             LoadComboBoxes();
         }
-
-        // Загрузить таблицу с оборудованием
+        // Загрузить таблицу
         private void LoadEquipmentTable()
         {
             try
             {
                 DataTable table = _equipmentService.GetAllEquipment();
                 dataGridViewEquipment.DataSource = table;
-
-                // Настройка заголовков
-                if (table.Columns.Contains("id"))
+                if (dataGridViewEquipment.Columns.Contains("id"))
                     dataGridViewEquipment.Columns["id"].Visible = false;
-
-                statusLabel.Text = $"Загружено записей: {table.Rows.Count}";
             }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
-        // Загрузить справочники в ComboBox
+        // Загрузить ComboBox
         private void LoadComboBoxes()
         {
             try
             {
-                // Типы оборудования
+                // Типы
                 DataTable types = _equipmentService.GetReference("types");
                 comboBoxType.DataSource = types;
                 comboBoxType.DisplayMember = "name";
                 comboBoxType.ValueMember = "id";
 
-                // Места установки
+                // Места
                 DataTable locations = _equipmentService.GetReference("locations");
                 comboBoxLocation.DataSource = locations;
                 comboBoxLocation.DisplayMember = "name";
@@ -73,10 +68,11 @@ namespace EquipmentAccountingSystem
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Ошибка загрузки справочников: {ex.Message}", "Ошибка",
+                MessageBox.Show($"Ошибка справочников: {ex.Message}", "Ошибка",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
+
         // Кнопка "Добавить"
         private void buttonAdd_Click(object sender, EventArgs e)
         {
@@ -95,24 +91,28 @@ namespace EquipmentAccountingSystem
 
             if (!result.Contains("Ошибка"))
             {
-                // Очистить поля и обновить таблицу
-                ClearForm();
+                textBoxName.Clear();
+                textBoxModel.Clear();
+                textBoxSerial.Clear();
+                dateTimePickerInstall.Value = DateTime.Now;
+
                 LoadEquipmentTable();
             }
         }
+
         // Кнопка "Удалить"
         private void buttonDelete_Click(object sender, EventArgs e)
         {
             if (dataGridViewEquipment.SelectedRows.Count == 0)
             {
-                MessageBox.Show("Выберите оборудование для удаления", "Внимание",
+                MessageBox.Show("Выберите строку для удаления", "Внимание",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             int id = Convert.ToInt32(dataGridViewEquipment.SelectedRows[0].Cells["id"].Value);
 
-            DialogResult confirm = MessageBox.Show("Удалить выбранное оборудование?",
+            DialogResult confirm = MessageBox.Show("Удалить эту запись?",
                 "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 
             if (confirm == DialogResult.Yes)
@@ -124,6 +124,7 @@ namespace EquipmentAccountingSystem
                 LoadEquipmentTable();
             }
         }
+
         // Кнопка "Обновить"
         private void buttonRefresh_Click(object sender, EventArgs e)
         {
@@ -136,32 +137,23 @@ namespace EquipmentAccountingSystem
         {
             if (dataGridViewEquipment.DataSource is DataTable table)
             {
-                string result = _excelExporter.ExportToExcel(table);
+                string result = _excelExporter.ExportToCsv(table);
                 MessageBox.Show(result, "Экспорт", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
-        // Поиск при вводе текста
+
+        // Поиск при вводе
         private void textBoxSearch_TextChanged(object sender, EventArgs e)
         {
             try
             {
                 DataTable table = _equipmentService.SearchEquipment(textBoxSearch.Text);
                 dataGridViewEquipment.DataSource = table;
-                statusLabel.Text = $"Найдено записей: {table.Rows.Count}";
             }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "Ошибка поиска", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-        }
-
-        // Очистка формы
-        private void ClearForm()
-        {
-            textBoxName.Clear();
-            textBoxModel.Clear();
-            textBoxSerial.Clear();
-            dateTimePickerInstall.Value = DateTime.Now;
         }
     }
 }

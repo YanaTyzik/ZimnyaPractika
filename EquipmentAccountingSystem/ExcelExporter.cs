@@ -11,50 +11,44 @@ namespace EquipmentAccountingSystem
 {
     public class ExcelExporter
     {
-        // Экспорт DataTable в Excel
-        public string ExportToExcel(DataTable dataTable, string fileName = "Оборудование.xlsx")
+        // экспорт в CSV
+        public string ExportToCsv(DataTable dataTable)
         {
             try
             {
                 SaveFileDialog saveDialog = new SaveFileDialog();
-                saveDialog.Filter = "Excel файлы (*.xlsx)|*.xlsx|Все файлы (*.*)|*.*";
-                saveDialog.FileName = fileName;
+                saveDialog.Filter = "CSV файлы (*.csv)|*.csv|Все файлы (*.*)|*.*";
+                saveDialog.FileName = $"Оборудование_{DateTime.Now:ddMMyyyy}.csv";
 
                 if (saveDialog.ShowDialog() == DialogResult.OK)
                 {
-                    ExportToCsv(dataTable, saveDialog.FileName.Replace(".xlsx", ".csv"));
+                    using (StreamWriter writer = new StreamWriter(saveDialog.FileName, false, System.Text.Encoding.UTF8))
+                    {
+                        for (int i = 0; i < dataTable.Columns.Count; i++)
+                        {
+                            writer.Write(dataTable.Columns[i].ColumnName);
+                            if (i < dataTable.Columns.Count - 1) writer.Write(";");
+                        }
+                        writer.WriteLine();
+                        foreach (DataRow row in dataTable.Rows)
+                        {
+                            for (int i = 0; i < dataTable.Columns.Count; i++)
+                            {
+                                string value = row[i].ToString();
+                                writer.Write(value);
+                                if (i < dataTable.Columns.Count - 1) writer.Write(";");
+                            }
+                            writer.WriteLine();
+                        }
+                    }
                     return $"Файл сохранен: {saveDialog.FileName}";
                 }
-
                 return "Экспорт отменен";
             }
             catch (Exception ex)
             {
-                return $"Ошибка экспорта: {ex.Message}";
-            }
-        }
-        // экспорт в CSV
-        private void ExportToCsv(DataTable dataTable, string filePath)
-        {
-            using (StreamWriter writer = new StreamWriter(filePath, false, System.Text.Encoding.UTF8))
-            {
-                for (int i = 0; i < dataTable.Columns.Count; i++)
-                {
-                    writer.Write(dataTable.Columns[i].ColumnName);
-                    if (i < dataTable.Columns.Count - 1) writer.Write(";");
-                }
-                writer.WriteLine();
-
-                foreach (DataRow row in dataTable.Rows)
-                {
-                    for (int i = 0; i < dataTable.Columns.Count; i++)
-                    {
-                        writer.Write(row[i].ToString());
-                        if (i < dataTable.Columns.Count - 1) writer.Write(";");
-                    }
-                    writer.WriteLine();
-                }
+                return $"Ошибка: {ex.Message}";
             }
         }
     }
- }
+}
